@@ -99,18 +99,27 @@ h2 b{display:inline-grid;place-items:center;width:28px;height:28px;border-radius
   grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);
   grid-template-areas:"top" "stage" "panel"}
 @media (orientation:landscape){
+  .topbar{flex-wrap:wrap}
+  .title{order:3;flex:1 1 100%}
   .run-wrap{grid-template-columns:minmax(0,1fr) minmax(230px,320px);grid-template-rows:auto minmax(0,1fr);
     grid-template-areas:"stage top" "stage panel"}
 }
 .topbar{grid-area:top;display:flex;align-items:center;gap:10px}
 .round{width:46px;height:46px;border-radius:50%;padding:0;font-size:1.3rem;flex:none}
-.title{flex:1;font-weight:900;font-size:1.25rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:12px;background:#fff;border:4px solid var(--ink);
+  border-radius:26px;padding:4px 16px;box-shadow:0 5px 0 var(--ink)}
+.title .e{display:inline-block;font-size:clamp(3rem,12vmin,5rem);line-height:1.1}
+.title .t{font-size:clamp(1.7rem,7vmin,2.6rem);font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#run[data-mode=alarm] .title .e{animation:pop .45s ease-in-out infinite alternate}
+.vol{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;font-size:1.4rem}
+.vol input{width:min(60%,240px);height:32px;accent-color:var(--blue)}
+@media (orientation:landscape){.title{order:3;flex:1 1 100%}}
 .tl{display:flex;flex-direction:column;gap:4px;background:var(--ink);padding:6px;border-radius:16px;flex:none}
 .tl i{display:block;width:16px;height:16px;border-radius:50%;background:#555;opacity:.45;transition:all .3s}
 .tl i:nth-child(1).on{background:var(--green);opacity:1;box-shadow:0 0 10px var(--green)}
 .tl i:nth-child(2).on{background:var(--yellow);opacity:1;box-shadow:0 0 10px var(--yellow)}
 .tl i:nth-child(3).on{background:var(--red);opacity:1;box-shadow:0 0 10px var(--red)}
-.tl{flex-direction:row}
+.tl{flex-direction:row;margin-left:auto}
 .stage{grid-area:stage;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;padding:6px}
 .stage svg{width:100%;height:100%;display:block}
 .stage.pulse svg{animation:pulse 1s ease-in-out infinite}
@@ -185,6 +194,7 @@ h2 b{display:inline-grid;place-items:center;width:28px;height:28px;border-radius
           <div id="themes" class="themes"></div>
           <div class="preview" id="preview"></div>
           <div class="row-c"><button id="testSnd" class="btn small blue">🔊 試聽時間到的音效</button></div>
+          <div class="vol"><span>🔈</span><input id="vol" type="range" min="1" max="5" step="1" aria-label="音量"><span>🔊</span></div>
           <div id="hint" class="hint"></div>
         </div>
       </div>
@@ -250,12 +260,13 @@ const THEMES = [
 const CHIPS = [['30秒',30],['1分',60],['3分',180],['5分',300],['10分',600],['15分',900],['20分',1200],['30分',1800],['1小時',3600],['2小時',7200]];
 const getScene = id => SCENES.find(s => s.id === id) || SCENES[0];
 
-let st = { scene:'eat', theme:'rocket', secs:1200, per:{} };
+let st = { scene:'eat', theme:'rocket', secs:1200, per:{}, vol:4 };
 try { const o = JSON.parse(localStorage.getItem('kidtimer.v1') || 'null'); if (o && typeof o === 'object') st = Object.assign(st, o); } catch(e){}
 st.per = (st.per && typeof st.per === 'object') ? st.per : {};
 if (!THEMES.some(t => t.id === st.theme)) st.theme = 'rocket';
 if (!SCENES.some(s => s.id === st.scene)) st.scene = 'eat';
 st.secs = clampSecs(+st.secs || 1200);
+st.vol = Math.round(clamp(+st.vol || 4, 1, 5));
 const save = () => { try { localStorage.setItem('kidtimer.v1', JSON.stringify(st)); } catch(e){} };
 
 /* ================= 共用 SVG 小零件 ================= */
@@ -459,6 +470,8 @@ function makeSilentWav() {
   for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
   return URL.createObjectURL(new Blob([buf], { type:'audio/wav' }));
 }
+const VOL = [.5, 1, 1.6, 2.4, 3.4];                      // 音量 1~5，預設 4（大聲）
+function applyVol() { if (master) master.gain.value = VOL[st.vol - 1]; }
 function silentOn() {
   try {
     if (!silentEl) { silentUrl = makeSilentWav(); silentEl = new Audio(silentUrl); silentEl.loop = true; silentEl.setAttribute('playsinline', ''); }
@@ -472,7 +485,11 @@ function ensureAudio() {
     if (navigator.audioSession) navigator.audioSession.type = 'playback';   // iOS：靜音鍵也要有聲音
     if (!AC) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
-      AC = new Ctx(); master = AC.createGain(); master.gain.value = .9; master.connect(AC.destination);
+      AC = new Ctx(); master = AC.createGain();
+      const comp = AC.createDynamicsCompressor();          // 放大音量又避免破音
+      comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 6; comp.attack.value = .003; comp.release.value = .2;
+      master.connect(comp); comp.connect(AC.destination);
+      applyVol();
     }
     silentOn();
     return AC.state === 'running' ? Promise.resolve() : AC.resume().catch(() => {});
@@ -607,7 +624,7 @@ function startRun() {
   const sc = getScene(st.scene);
   R.total = st.secs * 1000; R.remain = R.total; R.end = Date.now() + R.total;
   calcWindows(); R.phase = 'green'; R.lastSec = null; R.shownPhase = null; R.pulse = false;
-  $('#runTitle').textContent = `${sc.emoji} ${sc.name}`;
+  $('#runTitle').innerHTML = `<span class="e">${sc.emoji}</span><span class="t">${sc.name}</span>`;
   const stage = $('#stage'); stage.className = 'stage';
   R.upd = mount(stage, st.theme, 's');
   setMode('running'); $('#pauseBtn').textContent = '⏸ 暫停';
@@ -659,7 +676,7 @@ function playAlarm() {
   try {
     if (AC.state !== 'running') AC.resume();
     if (!bus) { bus = AC.createGain(); bus.connect(master); }
-    bus.gain.value = Math.min(1, .6 + R.rep * .13); R.rep++;
+    bus.gain.value = Math.min(1, .75 + R.rep * .1); R.rep++;
     recipes[st.theme](bus, AC.currentTime + .05);
   } catch (e) {}
 }
@@ -767,15 +784,20 @@ $$('.step').forEach(b => {
   b.addEventListener('contextmenu', e => e.preventDefault());
 });
 
-$('#testSnd').addEventListener('click', () => {
+function testSound() {
   ensureAudio().then(() => {
     try {
-      const b = AC.createGain(); b.gain.value = .8; b.connect(master);
+      applyVol();
+      const b = AC.createGain(); b.gain.value = .9; b.connect(master);
       recipes[st.theme](b, AC.currentTime + .05);
       setTimeout(() => { try { b.disconnect(); } catch (e) {} if (R.mode === 'idle') silentOff(); }, 5000);
     } catch (e) {}
   });
-});
+}
+$('#testSnd').addEventListener('click', testSound);
+const volEl = $('#vol'); volEl.value = st.vol;
+volEl.addEventListener('input', () => { st.vol = +volEl.value; save(); applyVol(); });
+volEl.addEventListener('change', testSound);
 
 (function hint() {
   const h = $('#hint');
