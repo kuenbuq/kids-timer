@@ -7,6 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#FFF6E0">
 <title>小小計時員</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <style>
 :root{
   --ink:#2B2B4A; --red:#FF5A4F; --yellow:#FFC93C; --green:#3CC47C; --blue:#3DA5FF; --purple:#8E6CFF;
@@ -273,13 +275,13 @@ function clampSecs(v){ return Math.round(clamp(v, 10, 7200)); }
 
 /* ================= 資料 ================= */
 const SCENES = [
-  { id:'eat',    emoji:'🍚', name:'吃飯',   secs:1200, msg:'吃飯時間到囉！' },
-  { id:'bath',   emoji:'🛁', name:'洗澡',   secs:900,  msg:'洗澡時間到囉！' },
-  { id:'screen', emoji:'📱', name:'3C時間', secs:1200, msg:'3C 時間結束囉！' },
+  { id:'eat',    emoji:'🍚', name:'吃飯',   secs:600, msg:'吃飯時間到囉！' },
+  { id:'bath',   emoji:'🛁', name:'洗澡',   secs:600,  msg:'洗澡時間到囉！' },
+  { id:'screen', emoji:'📱', name:'3C時間', secs:600, msg:'3C 時間結束囉！' },
   { id:'sleep',  emoji:'🌙', name:'睡前',   secs:600,  msg:'該睡覺囉！' },
-  { id:'out',    emoji:'🎒', name:'出門',   secs:300,  msg:'要出門囉！' },
-  { id:'toy',    emoji:'🧸', name:'玩玩具', secs:900,  msg:'玩具時間到囉！' },
-  { id:'free',   emoji:'⭐', name:'自訂',   secs:300,  msg:'時間到囉！' }
+  { id:'out',    emoji:'🎒', name:'出門',   secs:600,  msg:'要出門囉！' },
+  { id:'toy',    emoji:'🧸', name:'玩玩具', secs:600,  msg:'玩具時間到囉！' },
+  { id:'free',   emoji:'⭐', name:'自訂',   secs:600,  msg:'時間到囉！' }
 ];
 const THEMES = [
   { id:'rocket', emoji:'🚀', name:'火箭' },
@@ -296,7 +298,7 @@ try { const o = JSON.parse(localStorage.getItem('kidtimer.v1') || 'null'); if (o
 st.per = (st.per && typeof st.per === 'object') ? st.per : {};
 if (!THEMES.some(t => t.id === st.theme)) st.theme = 'rocket';
 if (!SCENES.some(s => s.id === st.scene)) st.scene = 'eat';
-st.secs = clampSecs(+st.secs || 1200);
+st.secs = 600;                       // 每次打開預設 10 分鐘
 st.vol = Math.round(clamp(+st.vol || 4, 1, 5));
 st.notify = st.notify !== false;
 const THEME_IDS = THEMES.map(t => t.id);
@@ -839,11 +841,11 @@ function renderPreview() {
   const root = $('#preview'); root.innerHTML = '';
   try { const upd = mount(root, st.theme, 'p'); upd(.4, { phase:'green' }); } catch (e) {}
 }
-function setSecs(v) { st.secs = clampSecs(v); st.per[st.scene] = st.secs; save(); renderTime(); }
+function setSecs(v) { st.secs = clampSecs(v); renderTime(); }
 
 $('#scenes').addEventListener('click', e => {
   const b = e.target.closest('.sc'); if (!b) return;
-  st.scene = b.dataset.id; st.secs = clampSecs(st.per[st.scene] || getScene(st.scene).secs); save();
+  st.scene = b.dataset.id; save();   // 切換活動不會改變時間
   renderScenes(); renderTime(); renderPreview();
 });
 $('#themes').addEventListener('click', e => {
