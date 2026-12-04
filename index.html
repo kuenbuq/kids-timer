@@ -70,8 +70,8 @@ h2 b{display:inline-grid;place-items:center;width:28px;height:28px;border-radius
 .chip.on{background:var(--green)}
 .limit{text-align:center;font-size:.8rem;opacity:.6;margin-top:8px}
 
-.themes{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
-.th{font:inherit;font-weight:800;color:var(--ink);background:#FFF9EA;border:3px solid var(--ink);border-radius:18px;
+.themes{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.th{flex:1 1 0;max-width:92px;min-width:58px;font:inherit;font-weight:800;color:var(--ink);background:#FFF9EA;border:3px solid var(--ink);border-radius:18px;
   padding:8px 0;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;font-size:.9rem}
 .th .e{font-size:1.9rem;line-height:1.1}
 .th.on{background:var(--purple);color:#fff;transform:translateY(-3px);box-shadow:0 5px 0 var(--ink)}
@@ -111,6 +111,17 @@ h2 b{display:inline-grid;place-items:center;width:28px;height:28px;border-radius
 .title .e{display:inline-block;font-size:clamp(3rem,12vmin,5rem);line-height:1.1}
 .title .t{font-size:clamp(1.7rem,7vmin,2.6rem);font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #run[data-mode=alarm] .title .e{animation:pop .45s ease-in-out infinite alternate}
+.setup-inner{position:relative}
+.gear{position:absolute;right:0;top:6px;width:44px;height:44px;border-radius:50%;padding:0;font-size:1.3rem;box-shadow:0 4px 0 var(--ink)}
+.srow{display:flex;align-items:center;gap:12px;background:#fff;border:4px solid var(--ink);border-radius:22px;padding:8px 12px;margin-bottom:10px;box-shadow:0 4px 0 var(--ink)}
+.srow .pv{width:64px;height:64px;flex:none}.srow .pv svg{width:100%;height:100%;display:block}
+.srow .nm{flex:1;font-size:1.25rem;font-weight:900}
+.srow .nm small{display:block;font-size:.8rem;font-weight:700;opacity:.65;margin-top:2px}
+.sw{position:relative;width:68px;height:38px;flex:none;border-radius:999px;border:4px solid var(--ink);background:#C9C9D6;cursor:pointer;padding:0;transition:background .2s}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--ink);transition:left .2s}
+.sw[aria-checked=true]{background:var(--green)}
+.sw[aria-checked=true]::after{left:31px}
+.sw:disabled{opacity:.5;cursor:not-allowed}
 .vol{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;font-size:1.4rem}
 .vol input{width:min(60%,240px);height:32px;accent-color:var(--blue)}
 @media (orientation:landscape){.title{order:3;flex:1 1 100%}}
@@ -171,6 +182,7 @@ h2 b{display:inline-grid;place-items:center;width:28px;height:28px;border-radius
 <div id="setup" class="screen on">
   <div class="setup-scroll">
     <div class="setup-inner">
+      <button id="gearBtn" class="btn gear" aria-label="設定">⚙️</button>
       <h1>⏱️ 小小計時員</h1>
       <p class="sub">看圖就知道還剩多少時間</p>
       <div class="cols">
@@ -190,7 +202,7 @@ h2 b{display:inline-grid;place-items:center;width:28px;height:28px;border-radius
           </div>
         </div>
         <div>
-          <h2><b>3</b>選一個造型</h2>
+          <h2 id="themeH"><b>3</b>選一個造型</h2>
           <div id="themes" class="themes"></div>
           <div class="preview" id="preview"></div>
           <div class="row-c"><button id="testSnd" class="btn small blue">🔊 試聽時間到的音效</button></div>
@@ -199,6 +211,25 @@ h2 b{display:inline-grid;place-items:center;width:28px;height:28px;border-radius
         </div>
       </div>
       <div class="startbar"><button id="startBtn" class="btn green start">開始 ▶</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 設定畫面 ================= -->
+<div id="settings" class="screen">
+  <div class="setup-scroll">
+    <div class="setup-inner">
+      <h1>⚙️ 設定</h1>
+      <p class="sub">給家長用的設定</p>
+      <h2><b>★</b>要讓孩子看到哪些造型？</h2>
+      <p class="hint" style="text-align:left;margin:0 4px 12px">關掉的造型不會出現在選單裡，之後隨時可以再打開，讓孩子有新鮮感。至少要保留一個。</p>
+      <div id="setList"></div>
+      <div id="ntBox" style="display:none">
+        <h2><b>🔔</b>電腦提醒</h2>
+        <div class="srow"><div class="nm">🖥️ 桌面通知<small id="ntState"></small></div><button class="sw" id="ntSw" role="switch" aria-label="桌面通知"></button></div>
+        <p class="hint" style="text-align:left;margin:0 4px 12px">時間到時，會在電腦上跳出通知，就算切到別的視窗也看得到。只適用電腦瀏覽器。</p>
+      </div>
+      <div class="startbar"><button id="setDone" class="btn green start">完成</button></div>
     </div>
   </div>
 </div>
@@ -257,16 +288,21 @@ const THEMES = [
   { id:'seed',   emoji:'🌱', name:'種子' },
   { id:'circle', emoji:'⭕', name:'圓圈' }
 ];
-const CHIPS = [['30秒',30],['1分',60],['3分',180],['5分',300],['10分',600],['15分',900],['20分',1200],['30分',1800],['1小時',3600],['2小時',7200]];
+const CHIPS = [['30秒',30],['1分',60],['3分',180],['5分',300],['10分',600],['15分',900],['20分',1200],['30分',1800],['1小時',3600]];
 const getScene = id => SCENES.find(s => s.id === id) || SCENES[0];
 
-let st = { scene:'eat', theme:'rocket', secs:1200, per:{}, vol:4 };
+let st = { scene:'eat', theme:'rocket', secs:1200, per:{}, vol:4, notify:true };
 try { const o = JSON.parse(localStorage.getItem('kidtimer.v1') || 'null'); if (o && typeof o === 'object') st = Object.assign(st, o); } catch(e){}
 st.per = (st.per && typeof st.per === 'object') ? st.per : {};
 if (!THEMES.some(t => t.id === st.theme)) st.theme = 'rocket';
 if (!SCENES.some(s => s.id === st.scene)) st.scene = 'eat';
 st.secs = clampSecs(+st.secs || 1200);
 st.vol = Math.round(clamp(+st.vol || 4, 1, 5));
+st.notify = st.notify !== false;
+const THEME_IDS = THEMES.map(t => t.id);
+st.themes = Array.isArray(st.themes) ? THEME_IDS.filter(id => st.themes.includes(id)) : THEME_IDS.slice();
+if (!st.themes.length) st.themes = THEME_IDS.slice();
+if (!st.themes.includes(st.theme)) st.theme = st.themes[0];
 const save = () => { try { localStorage.setItem('kidtimer.v1', JSON.stringify(st)); } catch(e){} };
 
 /* ================= 共用 SVG 小零件 ================= */
@@ -560,6 +596,41 @@ function tickSound(sec) {     // 紅燈倒數：嗒、嗒、嗒（越接近音�
   if (sec <= 1) tone(master, f * 1.5, t, .22, { type:'triangle', vol:.2 });
 }
 
+/* ================= 桌面通知 / 分頁標題 / 背景計時 ================= */
+const BASE_TITLE = '小小計時員';
+let notif = null;
+const notifySupported = () => 'Notification' in window;
+function askNotify() { try { if (notifySupported() && st.notify && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {} }
+function showNotify() {
+  try {
+    if (!notifySupported() || !st.notify || Notification.permission !== 'granted') return;
+    if (document.visibilityState === 'visible' && document.hasFocus()) return;   // 正在看這個分頁就不用通知
+    const sc = getScene(st.scene);
+    notif = new Notification(`${sc.emoji} ${sc.msg}`, { body:'點一下回到計時器，按「停止」關掉鈴聲', tag:'kidtimer', requireInteraction:true });
+    notif.onclick = () => { try { window.focus(); notif.close(); } catch (e) {} };
+  } catch (e) {}
+}
+function closeNotify() { try { if (notif) notif.close(); } catch (e) {} notif = null; }
+
+function setTitle() {
+  const sc = getScene(st.scene); let t = BASE_TITLE;
+  if (R.mode === 'running') t = `⏱ ${fmt(R.remain)} ${sc.emoji}${sc.name}`;
+  else if (R.mode === 'paused') t = `⏸ ${fmt(R.remain)} ${sc.name}`;
+  else if (R.mode === 'alarm') t = (Math.floor(Date.now() / 1000) % 2) ? '🔔 時間到！' : `${sc.emoji} ${sc.msg}`;
+  if (document.title !== t) document.title = t;
+}
+
+// 背景分頁的 setInterval 會被瀏覽器拉長，改用 Web Worker 當節拍器，時間才準
+let wk = null;
+function startWorker() {
+  try {
+    if (wk) return;
+    const url = URL.createObjectURL(new Blob(['setInterval(function(){postMessage(1)},250)'], { type:'text/javascript' }));
+    wk = new Worker(url); wk.onmessage = () => tick();
+  } catch (e) { wk = null; }
+}
+function stopWorker() { try { if (wk) wk.terminate(); } catch (e) {} wk = null; }
+
 /* ================= 螢幕恆亮 ================= */
 let wl = null;
 async function acquireWake() {
@@ -620,7 +691,7 @@ function setMode(m) { R.mode = m; $('#run').dataset.mode = m; }
 
 function startRun() {
   stopAlarm(true);
-  ensureAudio(); acquireWake();
+  ensureAudio(); acquireWake(); askNotify(); startWorker();
   const sc = getScene(st.scene);
   R.total = st.secs * 1000; R.remain = R.total; R.end = Date.now() + R.total;
   calcWindows(); R.phase = 'green'; R.lastSec = null; R.shownPhase = null; R.pulse = false;
@@ -632,6 +703,11 @@ function startRun() {
 }
 
 function tick(force) {
+  if (R.mode === 'alarm') {
+    const now = Date.now();
+    if (now >= R.nextAlarm) { R.nextAlarm = now + RECIPE_PERIOD; playAlarm(); }
+    setTitle(); return;
+  }
   if (R.mode === 'running') {
     R.remain = Math.max(0, R.end - Date.now());
     const ph = phaseOf(R.remain);
@@ -650,6 +726,7 @@ function render() {
   const p = R.total ? clamp(1 - R.remain / R.total, 0, 1) : 1;
   R.upd(p, { phase:R.phase });
   $('#clock').textContent = fmt(R.remain);
+  setTitle();
   if (R.shownPhase !== R.phase) {
     R.shownPhase = R.phase;
     document.body.className = 'st-' + R.phase;
@@ -667,8 +744,8 @@ function finish() {
   document.body.className = 'st-alarm'; R.shownPhase = 'alarm';
   $$('#tl i').forEach((el, i) => el.classList.toggle('on', i === 2));
   $('#clock').textContent = getScene(st.scene).msg;
-  R.rep = 0; playAlarm();
-  clearInterval(R.alarmI); R.alarmI = setInterval(playAlarm, RECIPE_PERIOD);
+  R.rep = 0; playAlarm(); R.nextAlarm = Date.now() + RECIPE_PERIOD;
+  setTitle(); showNotify();
   fxStart();
 }
 function playAlarm() {
@@ -681,18 +758,18 @@ function playAlarm() {
   } catch (e) {}
 }
 function stopAlarm(quiet) {
-  clearInterval(R.alarmI); R.alarmI = 0;
+  clearInterval(R.alarmI); R.alarmI = 0; closeNotify();
   if (bus) { const b = bus; bus = null; try { b.gain.cancelScheduledValues(0); b.gain.setTargetAtTime(0, AC.currentTime, .04); setTimeout(() => { try { b.disconnect(); } catch (e) {} }, 400); } catch (e) {} }
   fxStop();
   if (!quiet && R.mode === 'alarm') {
     setMode('after'); $('#clock').textContent = '太棒了！⭐';
     document.body.className = 'st-green'; R.shownPhase = 'after';
     $$('#tl i').forEach((el, i) => el.classList.toggle('on', i === 0));
-    $('#stage').classList.remove('alarm');
+    $('#stage').classList.remove('alarm'); setTitle();
   }
 }
 function goHome() {
-  stopAlarm(true); setMode('idle'); releaseWake(); silentOff();
+  stopAlarm(true); setMode('idle'); setTitle(); stopWorker(); releaseWake(); silentOff();
   document.body.className = ''; $('#stage').innerHTML = ''; R.upd = null;
   show('setup'); renderPreview();
 }
@@ -744,7 +821,9 @@ function renderScenes() {
   $('#scenes').innerHTML = SCENES.map(s => `<button class="sc ${s.id === st.scene ? 'on' : ''}" data-id="${s.id}"><span class="e">${s.emoji}</span><span>${s.name}</span></button>`).join('');
 }
 function renderThemes() {
-  $('#themes').innerHTML = THEMES.map(t => `<button class="th ${t.id === st.theme ? 'on' : ''}" data-id="${t.id}"><span class="e">${t.emoji}</span><span>${t.name}</span></button>`).join('');
+  const list = THEMES.filter(t => st.themes.includes(t.id));
+  $('#themeH').style.display = list.length > 1 ? '' : 'none';
+  $('#themes').innerHTML = list.length < 2 ? '' : list.map(t => `<button class="th ${t.id === st.theme ? 'on' : ''}" data-id="${t.id}"><span class="e">${t.emoji}</span><span>${t.name}</span></button>`).join('');
 }
 function renderChips() {
   $('#chips').innerHTML = CHIPS.map(c => `<button class="chip ${c[1] === st.secs ? 'on' : ''}" data-s="${c[1]}">${c[0]}</button>`).join('');
@@ -795,6 +874,51 @@ function testSound() {
   });
 }
 $('#testSnd').addEventListener('click', testSound);
+
+/* ---- 設定：造型開關 ---- */
+function syncSwitches() {
+  $$('#setList .sw').forEach(b => {
+    const on = st.themes.includes(b.dataset.id);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+    b.disabled = on && st.themes.length === 1;
+  });
+}
+function openSettings() {
+  $('#setList').innerHTML = THEMES.map(t => `<div class="srow"><div class="pv" data-th="${t.id}"></div><div class="nm">${t.emoji} ${t.name}</div><button class="sw" role="switch" data-id="${t.id}" aria-label="${t.name}"></button></div>`).join('');
+  show('settings');
+  $$('#setList .pv').forEach(el => { try { mount(el, el.dataset.th, 'x' + el.dataset.th)(.4, { phase:'green' }); } catch (e) {} });
+  syncSwitches(); syncNotify();
+}
+function syncNotify() {
+  const box = $('#ntBox'); if (!notifySupported()) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  const perm = Notification.permission, on = st.notify && perm !== 'denied';
+  $('#ntSw').setAttribute('aria-checked', on ? 'true' : 'false');
+  $('#ntState').textContent = perm === 'denied' ? '已被瀏覽器封鎖：請點網址列左邊的圖示，把「通知」改成允許'
+    : !st.notify ? '已關閉' : perm === 'granted' ? '已開啟' : '第一次開始計時時，瀏覽器會詢問是否允許';
+}
+$('#ntSw').addEventListener('click', () => {
+  if (!notifySupported()) return;
+  st.notify = !(st.notify && Notification.permission !== 'denied'); save();
+  if (st.notify && Notification.permission === 'default') {
+    try { const r = Notification.requestPermission(); if (r && r.then) r.then(syncNotify); } catch (e) {}
+  }
+  syncNotify();
+});
+$('#gearBtn').addEventListener('click', openSettings);
+$('#setList').addEventListener('click', e => {
+  const b = e.target.closest('.sw'); if (!b || b.disabled) return;
+  const id = b.dataset.id, on = st.themes.includes(id);
+  if (on && st.themes.length === 1) return;
+  const next = on ? st.themes.filter(x => x !== id) : st.themes.concat(id);
+  st.themes = THEME_IDS.filter(x => next.includes(x));
+  if (!st.themes.includes(st.theme)) st.theme = st.themes[0];
+  save(); syncSwitches();
+});
+$('#setDone').addEventListener('click', () => {
+  $('#setList').innerHTML = '';
+  show('setup'); renderThemes(); renderPreview();
+});
 const volEl = $('#vol'); volEl.value = st.vol;
 volEl.addEventListener('input', () => { st.vol = +volEl.value; save(); applyVol(); });
 volEl.addEventListener('change', testSound);
