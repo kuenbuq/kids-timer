@@ -622,9 +622,7 @@ function setupMedia() {
   const h = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} };
   h('play', () => { if (R.mode === 'paused') $('#pauseBtn').click(); try { if (silentEl) silentEl.play(); } catch (e) {} });
   h('pause', () => { if (R.mode === 'running') $('#pauseBtn').click(); });
-  h('previoustrack', () => $('#resetBtn').click());     // ⏮ 重來
-  h('nexttrack', () => $('#plusBtn').click());          // ⏭ 加 1 分鐘
-  ['seekbackward', 'seekforward', 'seekto', 'stop'].forEach(a => h(a, null));
+  ['previoustrack', 'nexttrack', 'seekbackward', 'seekforward', 'seekto', 'stop'].forEach(a => h(a, null));   // 只保留 ⏸／▶
 }
 function updateMedia() {
   if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return;
